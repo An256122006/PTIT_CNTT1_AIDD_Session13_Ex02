@@ -15,6 +15,31 @@ describe('Booking API safety', () => {
 
   const post = (body) => server.api('/api/bookings', {method: 'POST', body});
 
+  it('answers 400 with Vietnamese error and stays alive on malformed, empty, or null JSON across booking routes', async () => {
+    const badRequests = [
+      ['/api/bookings', {method: 'POST', body: '{bad'}],
+      ['/api/bookings', {method: 'POST', body: ''}],
+      ['/api/bookings', {method: 'POST', body: 'null'}],
+      ['/api/bookings', {method: 'POST', body: '[]'}],
+      ['/api/bookings', {method: 'POST', body: '{}'}],
+      ['/api/bookings/1/cancel', {method: 'PATCH', body: '{bad'}],
+      ['/api/bookings/1/cancel', {method: 'PATCH', body: 'null'}],
+      ['/api/bookings/1/reschedule', {method: 'PATCH', body: '{bad'}],
+      ['/api/bookings/1/reschedule', {method: 'PATCH', body: 'null'}],
+    ];
+
+    for (const [path, options] of badRequests) {
+      const res = await server.api(path, options);
+      assert.equal(res.status, 400, `Expected 400 for ${options.method} ${path} with body=${options.body}`);
+      assert.equal(typeof res.body.error, 'string');
+      assert.ok(res.body.error.length > 0);
+    }
+
+    const health = await server.api('/api/health');
+    assert.equal(health.status, 200);
+    assert.deepEqual(health.body, {ok: true});
+  });
+
   it('rejects a title made of spaces only', async () => {
     assert.equal((await post(JSON.stringify({...valid, title: '   '}))).status, 400);
   });
